@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="id">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Sistem Prediksi Kesehatan dengan ML</title>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+
+            body {
+                font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                min-height: 100vh;
+                padding: 20px;
+            }
+
+            .container {
+                max-width: 1200px;
+                margin: 0 auto;
+            }
+
+            .header {
+                text-align: center;
+                color: white;
+                margin-bottom: 30px;
+            }
+
+            .header h1 {
+                font-size: 2.5em;
+                margin-bottom: 10px;
+                text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            }
+
+            .header p {
+                font-size: 1.1em;
+                opacity: 0.9;
+            }
+
+            .main-content {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 20px;
+                margin-bottom: 20px;
+            }
+
+            .card {
+                background: white;
+                border-radius: 15px;
+                padding: 30px;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            }
+
+            .card h2 {
+                color: #333;
+                margin-bottom: 20px;
+                font-size: 1.8em;
+            }
+
+            .upload-section {
+                background: #f8f9fa;
+                border: 3px dashed #667eea;
+                border-radius: 10px;
+                padding: 30px;
+                text-align: center;
+                margin-bottom: 20px;
+                cursor: pointer;
+                transition: all 0.3s;
+            }
+
+            .upload-section:hover {
+                background: #e8eaf6;
+                border-color: #764ba2;
+            }
+
+            .upload-section.uploaded {
+                background: #e8f5e9;
+                border-color: #4caf50;
+            }
+
+            .upload-icon {
+                font-size: 3em;
+                margin-bottom: 10px;
+            }
+
+            .file-input {
+                display: none;
+            }
+
+            .model-status {
+                padding: 15px;
+                border-radius: 8px;
+                margin-bottom: 20px;
+                font-weight: 600;
+            }
+
+            .model-ready {
+                background: #e8f5e9;
+                color: #2e7d32;
+                border: 2px solid #4caf50;
+            }
+
+            .model-not-ready {
+                background: #fff3e0;
+                color: #e65100;
+                border: 2px solid #ff9800;
+            }
+
+            .form-group {
+                margin-bottom: 20px;
+            }
+
+            .form-group label {
+                display: flex;
+                align-items: center;
+                color: #555;
+                font-weight: 600;
+                margin-bottom: 8px;
+                font-size: 0.95em;
+            }
+
+            .form-group label::before {
+                content: "";
+                width: 20px;
+                height: 20px;
+                margin-right: 10px;
+                display: inline-block;
+            }
+
+            .label-temp::before {
+                content: "🌡️";
+            }
+
+            .label-humidity::before {
+                content: "💧";
+            }
+
+            .label-activity::before {
+                content: "🏃";
+            }
+
+            .label-age::before {
+                content: "👤";
+            }
+
+            input,
+            select {
+                width: 100%;
+                padding: 12px 15px;
+                border: 2px solid #e0e0e0;
+                border-radius: 8px;
+                font-size: 1em;
+                transition: all 0.3s;
+            }
+
+            input:focus,
+            select:focus {
+                outline: none;
+                border-color: #667eea;
+                box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            }
+
+            .button-group {
+                display: flex;
+                gap: 10px;
+                margin-top: 25px;
+            }
+
+            button {
+                flex: 1;
+                padding: 15px;
+                border: none;
+                border-radius: 8px;
+                font-size: 1em;
+                font-weight: 600;
+                cursor: pointer;
+                transition: all 0.3s;
+            }
+
+            .btn-primary {
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+            }
+
+            .btn-primary:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+            }
+
+            .btn-primary:disabled {
+                background: #ccc;
+                cursor: not-allowed;
+                transform: none;
+            }
+
+            .btn-secondary {
+                background: #e0e0e0;
+                color: #555;
+            }
+
+            .btn-secondary:hover {
+                background: #d0d0d0;
+            }
+
+            .result-container {
+                min-height: 400px;
+            }
+
+            .empty-state {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                height: 400px;
+                color: #999;
+            }
+
+            .empty-state-icon {
+                font-size: 4em;
+                margin-bottom: 15px;
+            }
+
+            .result-content {
+                display: none;
+            }
+
+            .result-content.active {
+                display: block;
+            }
+
+            .result-status {
+                text-align: center;
+                padding: 30px;
+                border-bottom: 2px solid #f0f0f0;
+            }
+
+            .status-icon {
+                font-size: 4em;
+                margin-bottom: 15px;
+            }
+
+            .status-label {
+                font-size: 2.5em;
+                font-weight: bold;
+                margin-bottom: 10px;
+            }
+
+            .status-sehat {
+                color: #4caf50;
+            }
+
+            .status-waspada {
+                color: #ff9800;
+            }
+
+            .status-berisiko {
+                color: #f44336;
+            }
+
+            .probability-info {
+                color: #666;
+                font-size: 1.1em;
+                margin-top: 10px;
+            }
+
+            .advice-section,
+            .data-section {
+                padding: 20px 0;
+            }
+
+            .section-title {
+                font-weight: 600;
+                color: #333;
+                margin-bottom: 15px;
+                font-size: 1.1em;
+            }
+
+            .advice-box {
+                background: #f5f5f5;
+                padding: 20px;
+                border-radius: 8px;
+                color: #555;
+                line-height: 1.8;
+            }
+
+            .data-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 15px;
+                font-size: 0.95em;
+            }
+
+            .data-item {
+                color: #555;
+            }
+
+            .data-item span {
+                font-weight: 600;
+                color: #333;
+            }
+
+            .model-info {
+                background: #f5f5f5;
+                padding: 15px;
+                border-radius: 8px;
+                margin-top: 15px;
+                font-size: 0.9em;
+                color: #666;
+            }
+
+            .footer-info {
+                background: white;
+                border-radius: 15px;
+                padding: 30px;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            }
+
+            .footer-info h3 {
+                color: #333;
+                margin-bottom: 20px;
+                font-size: 1.5em;
+            }
+
+            .info-grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 20px;
+            }
+
+            .info-item h4 {
+                color: #555;
+                margin-bottom: 8px;
+                font-size: 1em;
+            }
+
+            .info-item p {
+                color: #777;
+                font-size: 0.9em;
+            }
+
+            @media (max-width: 768px) {
+                .main-content {
+                    grid-template-columns: 1fr;
+                }
+
+                .info-grid {
+                    grid-template-columns: 1fr;
+                }
+
+                .header h1 {
+                    font-size: 1.8em;
+                }
+
+                .data-grid {
+                    grid-template-columns: 1fr;
+                }
+            }
+
+            .loading {
+                display: inline-block;
+                width: 20px;
+                height: 20px;
+                border: 3px solid rgba(255, 255, 255, 0.3);
+                border-radius: 50%;
+                border-top-color: white;
+                animation: spin 1s ease-in-out infinite;
+            }
+
+            @keyframes spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+
+            .dataset-info {
+                background: #fff3cd;
+                border: 2px solid #ffc107;
+                padding: 15px;
+                border-radius: 8px;
+                margin-top: 15px;
+            }
+
+            .dataset-info h4 {
+                color: #856404;
+                margin-bottom: 10px;
+            }
+
+            .dataset-info ul {
+                margin-left: 20px;
+                color: #856404;
+                font-size: 0.9em;
+            }
+
+            .btn-upload {
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                padding: 12px 30px;
+                border: none;
+                border-radius: 8px;
+                font-size: 1em;
+                font-weight: 600;
+                cursor: pointer;
+                margin-top: 15px;
+                transition: all 0.3s;
+            }
+
+            .btn-upload:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <h1>🏥 Sistem Prediksi Kesehatan ML</h1>
+                <p>Machine Learning dengan Decision Tree Algorithm</p>
+            </div>
+
+            <div class="main-content">
+                <div class="card">
+                    <h2>Training & Prediksi</h2>
+
+                    <div class="upload-section" id="uploadSection">
+                        <div class="upload-icon" id="uploadIcon">📁</div>
+                        <div id="uploadText">
+                            <strong>Upload Dataset CSV</strong>
+                            <p style="font-size: 0.9em; margin-top: 5px">
+                                Klik tombol di bawah untuk memilih file
+                            </p>
+                        </div>
+                        <button type="button" class="btn-upload" id="btnUpload">
+                            Pilih File CSV
+                        </button>
+                    </div>
+                    <input
+                        type="file"
+                        id="fileInput"
+                        class="file-input"
+                        accept=".csv"
+                    />
+
+                    <div class="model-status model-not-ready" id="modelStatus">
+                        ⚠️ Model belum dilatih. Upload dataset terlebih dahulu.
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label-temp">Suhu Udara (°C)</label>
+                        <input
+                            type="number"
+                            id="suhu"
+                            step="0.1"
+                            placeholder="Contoh: 28.5"
+                            required
+                        />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label-humidity">Kelembaban (%)</label>
+                        <input
+                            type="number"
+                            id="kelembaban"
+                            step="1"
+                            placeholder="Contoh: 65"
+                            required
+                        />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label-activity">Tingkat Aktivitas</label>
+                        <select id="aktivitas" required>
+                            <option value="ringan">Ringan</option>
+                            <option value="sedang" selected>Sedang</option>
+                            <option value="berat">Berat</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="label-age">Usia (tahun)</label>
+                        <input
+                            type="number"
+                            id="usia"
+                            min="1"
+                            max="120"
+                            placeholder="Contoh: 25"
+                            required
+                        />
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn-primary" id="btnPredict">
+                            Prediksi dengan ML
+                        </button>
+                        <button class="btn-secondary" id="btnReset">
+                            Reset
+                        </button>
+                    </div>
+
+                    <div class="dataset-info">
+                        <h4>📋 Format Dataset CSV:</h4>
+                        <ul>
+                            <li>
+                                <strong>Kolom:</strong> suhu, kelembaban,
+                                aktivitas, usia, status
+                            </li>
+                            <li>
+                                <strong>Status:</strong> Sehat, Waspada, atau
+                                Berisiko
+                            </li>
+                            <li>
+                                <strong>Aktivitas:</strong> ringan, sedang, atau
+                                berat
+                            </li>
+                            <li>Minimal 10 baris data untuk training</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Hasil Prediksi ML</h2>
+
+                    <div class="result-container">
+                        <div class="empty-state" id="emptyState">
+                            <div class="empty-state-icon">🤖</div>
+                            <p style="text-align: center; padding: 0 20px">
+                                Upload dataset dan masukkan data untuk
+                                mendapatkan prediksi dari model Machine Learning
+                            </p>
+                        </div>
+
+                        <div class="result-content" id="resultContent">
+                            <div class="result-status">
+                                <div class="status-icon" id="statusIcon">
+                                    ✅
+                                </div>
+                                <div class="status-label" id="statusLabel">
+                                    Sehat
+                                </div>
+                                <div class="probability-info">
+                                    Confidence: <span id="confidence">0%</span>
+                                </div>
+                            </div>
+
+                            <div class="advice-section">
+                                <div class="section-title">Saran:</div>
+                                <div class="advice-box" id="adviceText">
+                                    Kondisi lingkungan sangat baik untuk
+                                    kesehatan Anda.
+                                </div>
+                            </div>
+
+                            <div
+                                class="data-section"
+                                style="
+                                    border-top: 2px solid #f0f0f0;
+                                    padding-top: 20px;
+                                    margin-top: 20px;
+                                "
+                            >
+                                <div class="section-title">
+                                    Data Yang Dianalisis:
+                                </div>
+                                <div class="data-grid" id="dataGrid"></div>
+                            </div>
+
+                            <div class="model-info" id="modelInfo">
+                                <strong>Model:</strong> Decision Tree<br />
+                                <strong>Dataset:</strong>
+                                <span id="datasetSize">0</span> baris
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="footer-info">
+                <h3>📚 Tentang Sistem</h3>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <h4>Algoritma ML</h4>
+                        <p>Decision Tree Classifier (ID3/CART)</p>
+                    </div>
+                    <div class="info-item">
+                        <h4>Input Features</h4>
+                        <p>Suhu, Kelembaban, Aktivitas, Usia</p>
+                    </div>
+                    <div class="info-item">
+                        <h4>Output Classes</h4>
+                        <p>Sehat, Waspada, Berisiko</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            // Decision Tree Implementation
+            class DecisionTreeNode {
+                constructor() {
+                    this.feature = null;
+                    this.threshold = null;
+                    this.left = null;
+                    this.right = null;
+                    this.value = null;
+                    this.samples = 0;
+                }
+            }
+
+            class DecisionTreeClassifier {
+                constructor(maxDepth = 10, minSamplesSplit = 2) {
+                    this.maxDepth = maxDepth;
+                    this.minSamplesSplit = minSamplesSplit;
+                    this.root = null;
+                }
+
+                fit(X, y) {
+                    this.root = this._buildTree(X, y, 0);
+                }
+
+                _buildTree(X, y, depth) {
+                    const node = new DecisionTreeNode();
+                    node.samples = y.length;
+
+                    const uniqueClasses = [...new Set(y)];
+                    if (
+                        uniqueClasses.length === 1 ||
+                        depth >= this.maxDepth ||
+                        y.length < this.minSamplesSplit
+                    ) {
+                        node.value = this._mostCommonLabel(y);
+                        return node;
+                    }
+
+                    const { feature, threshold } = this._bestSplit(X, y);
+
+                    if (feature === null) {
+                        node.value = this._mostCommonLabel(y);
+                        return node;
+                    }
+
+                    const { leftX, leftY, rightX, rightY } = this._split(
+                        X,
+                        y,
+                        feature,
+                        threshold
+                    );
+
+                    node.feature = feature;
+                    node.threshold = threshold;
+                    node.left = this._buildTree(leftX, leftY, depth + 1);
+                    node.right = this._buildTree(rightX, rightY, depth + 1);
+
+                    return node;
+                }
+
+                _bestSplit(X, y) {
+                    let bestGini = Infinity;
+                    let bestFeature = null;
+                    let bestThreshold = null;
+
+                    const nFeatures = X[0].length;
+
+                    for (let feature = 0; feature < nFeatures; feature++) {
+                        const values = X.map((row) => row[feature]);
+                        const uniqueValues = [...new Set(values)].sort(
+                            (a, b) => a - b
+                        );
+
+                        for (let i = 0; i < uniqueValues.length - 1; i++) {
+                            const threshold =
+                                (uniqueValues[i] + uniqueValues[i + 1]) / 2;
+                            const gini = this._giniImpurity(
+                                X,
+                                y,
+                                feature,
+                                threshold
+                            );
+
+                            if (gini < bestGini) {
+                                bestGini = gini;
+                                bestFeature = feature;
+                                bestThreshold = threshold;
+                            }
+                        }
+                    }
+
+                    return { feature: bestFeature, threshold: bestThreshold };
+                }
+
+                _giniImpurity(X, y, feature, threshold) {
+                    const { leftY, rightY } = this._splitLabels(
+                        X,
+                        y,
+                        feature,
+                        threshold
+                    );
+
+                    if (leftY.length === 0 || rightY.length === 0) {
+                        return Infinity;
+                    }
+
+                    const n = y.length;
+                    const giniLeft = this._gini(leftY);
+                    const giniRight = this._gini(rightY);
+
+                    return (
+                        (leftY.length / n) * giniLeft +
+                        (rightY.length / n) * giniRight
+                    );
+                }
+
+                _gini(y) {
+                    const counts = {};
+                    y.forEach((label) => {
+                        counts[label] = (counts[label] || 0) + 1;
+                    });
+
+                    let gini = 1;
+                    const n = y.length;
+                    Object.values(counts).forEach((count) => {
+                        const p = count / n;
+                        gini -= p * p;
+                    });
+
+                    return gini;
+                }
+
+                _splitLabels(X, y, feature, threshold) {
+                    const leftY = [];
+                    const rightY = [];
+
+                    X.forEach((row, i) => {
+                        if (row[feature] <= threshold) {
+                            leftY.push(y[i]);
+                        } else {
+                            rightY.push(y[i]);
+                        }
+                    });
+
+                    return { leftY, rightY };
+                }
+
+                _split(X, y, feature, threshold) {
+                    const leftX = [],
+                        leftY = [];
+                    const rightX = [],
+                        rightY = [];
+
+                    X.forEach((row, i) => {
+                        if (row[feature] <= threshold) {
+                            leftX.push(row);
+                            leftY.push(y[i]);
+                        } else {
+                            rightX.push(row);
+                            rightY.push(y[i]);
+                        }
+                    });
+
+                    return { leftX, leftY, rightX, rightY };
+                }
+
+                _mostCommonLabel(y) {
+                    const counts = {};
+                    y.forEach((label) => {
+                        counts[label] = (counts[label] || 0) + 1;
+                    });
+
+                    return Object.keys(counts).reduce((a, b) =>
+                        counts[a] > counts[b] ? a : b
+                    );
+                }
+
+                predict(X) {
+                    return X.map((row) => this._predictSample(row, this.root));
+                }
+
+                _predictSample(x, node) {
+                    if (node.value !== null) {
+                        return node.value;
+                    }
+
+                    if (x[node.feature] <= node.threshold) {
+                        return this._predictSample(x, node.left);
+                    } else {
+                        return this._predictSample(x, node.right);
+                    }
+                }
+
+                predictProba(x) {
+                    const counts = this._getLeafCounts(x, this.root);
+                    const total = Object.values(counts).reduce(
+                        (a, b) => a + b,
+                        0
+                    );
+                    const proba = {};
+                    Object.keys(counts).forEach((key) => {
+                        proba[key] = counts[key] / total;
+                    });
+                    return proba;
+                }
+
+                _getLeafCounts(x, node) {
+                    if (node.value !== null) {
+                        return { [node.value]: 1 };
+                    }
+
+                    if (x[node.feature] <= node.threshold) {
+                        return this._getLeafCounts(x, node.left);
+                    } else {
+                        return this._getLeafCounts(x, node.right);
+                    }
+                }
+            }
+
+            // Global variables
+            let mlModel = null;
+            let trainingData = null;
+
+            // Wait for DOM to load
+            window.addEventListener("DOMContentLoaded", function () {
+                const btnUpload = document.getElementById("btnUpload");
+                const fileInput = document.getElementById("fileInput");
+                const btnPredict = document.getElementById("btnPredict");
+                const btnReset = document.getElementById("btnReset");
+
+                // Upload button click
+                btnUpload.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    fileInput.click();
+                });
+
+                // File input change
+                fileInput.addEventListener("change", function (e) {
+                    handleFileUpload(e);
+                });
+
+                // Predict button
+                btnPredict.addEventListener("click", function () {
+                    predictHealth();
+                });
+
+                // Reset button
+                btnReset.addEventListener("click", function () {
+                    resetForm();
+                });
+            });
+
+            function handleFileUpload(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                const uploadSection = document.getElementById("uploadSection");
+                const uploadIcon = document.getElementById("uploadIcon");
+                const uploadText = document.getElementById("uploadText");
+                const modelStatus = document.getElementById("modelStatus");
+
+                uploadIcon.textContent = "⏳";
+                uploadText.innerHTML = "<strong>Membaca file...</strong>";
+
+                Papa.parse(file, {
+                    header: true,
+                    dynamicTyping: true,
+                    skipEmptyLines: true,
+                    complete: function (results) {
+                        try {
+                            const data = results.data;
+
+                            if (data.length < 10) {
+                                throw new Error(
+                                    "Dataset harus memiliki minimal 10 baris data"
+                                );
+                            }
+
+                            const requiredCols = [
+                                "suhu",
+                                "kelembaban",
+                                "aktivitas",
+                                "usia",
+                                "status",
+                            ];
+                            const cols = Object.keys(data[0]);
+                            const missingCols = requiredCols.filter(
+                                (col) => !cols.includes(col)
+                            );
+
+                            if (missingCols.length > 0) {
+                                throw new Error(
+                                    `Kolom yang hilang: ${missingCols.join(
+                                        ", "
+                                    )}`
+                                );
+                            }
+
+                            trainModel(data);
+
+                            uploadSection.classList.add("uploaded");
+                            uploadIcon.textContent = "✅";
+                            uploadText.innerHTML = `<strong>${file.name}</strong><p style="font-size: 0.9em; margin-top: 5px">${data.length} baris data berhasil dimuat</p>`;
+
+                            modelStatus.className = "model-status model-ready";
+                            modelStatus.textContent =
+                                "✅ Model siap! Silakan masukkan data untuk prediksi.";
+                        } catch (error) {
+                            uploadIcon.textContent = "❌";
+                            uploadText.innerHTML = `<strong>Error!</strong><p style="font-size: 0.9em; margin-top: 5px; color: #d32f2f">${error.message}</p>`;
+                            modelStatus.className =
+                                "model-status model-not-ready";
+                            modelStatus.textContent =
+                                "⚠️ Gagal melatih model. Periksa format dataset.";
+                        }
+                    },
+                    error: function (error) {
+                        uploadIcon.textContent = "❌";
+                        uploadText.innerHTML = `<strong>Error membaca file!</strong><p style="font-size: 0.9em; margin-top: 5px; color: #d32f2f">${error.message}</p>`;
+                    },
+                });
+            }
+
+            function trainModel(data) {
+                const X = [];
+                const y = [];
+
+                const activityMap = { ringan: 0, sedang: 1, berat: 2 };
+
+                data.forEach((row) => {
+                    if (
+                        row.suhu &&
+                        row.kelembaban &&
+                        row.aktivitas &&
+                        row.usia &&
+                        row.status
+                    ) {
+                        X.push([
+                            parseFloat(row.suhu),
+                            parseFloat(row.kelembaban),
+                            activityMap[row.aktivitas.toLowerCase()] || 1,
+                            parseFloat(row.usia),
+                        ]);
+                        y.push(row.status);
+                    }
+                });
+
+                mlModel = new DecisionTreeClassifier(10, 2);
+                mlModel.fit(X, y);
+
+                trainingData = { samples: X.length };
+
+                console.log("Model trained successfully!");
+                console.log("Training samples:", trainingData.samples);
+            }
+
+            function predictHealth() {
+                if (!mlModel) {
+                    alert("Mohon upload dataset terlebih dahulu!");
+                    return;
+                }
+
+                const suhu = parseFloat(document.getElementById("suhu").value);
+                const kelembaban = parseFloat(
+                    document.getElementById("kelembaban").value
+                );
+                const aktivitas = document.getElementById("aktivitas").value;
+                const usia = parseInt(document.getElementById("usia").value);
+
+                if (!suhu || !kelembaban || !usia) {
+                    alert("Mohon isi semua field!");
+                    return;
+                }
+
+                const btn = document.getElementById("btnPredict");
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '<span class="loading"></span> Memprediksi...';
+                btn.disabled = true;
+
+                setTimeout(() => {
+                    const activityMap = { ringan: 0, sedang: 1, berat: 2 };
+                    const inputFeatures = [
+                        suhu,
+                        kelembaban,
+                        activityMap[aktivitas],
+                        usia,
+                    ];
+
+                    const prediction = mlModel.predict([inputFeatures])[0];
+                    const proba = mlModel.predictProba(inputFeatures);
+
+                    displayResult(
+                        prediction,
+                        proba,
+                        suhu,
+                        kelembaban,
+                        aktivitas,
+                        usia
+                    );
+
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }, 800);
+            }
+
+            function displayResult(
+                prediction,
+                proba,
+                suhu,
+                kelembaban,
+                aktivitas,
+                usia
+            ) {
+                document.getElementById("emptyState").style.display = "none";
+                const resultContent = document.getElementById("resultContent");
+                resultContent.classList.add("active");
+
+                let icon, statusClass, advice;
+
+                if (prediction === "Sehat") {
+                    icon = "✅";
+                    statusClass = "status-sehat";
+                    advice =
+                        "Kondisi lingkungan sangat baik untuk kesehatan Anda. Tetap jaga pola hidup sehat!";
+                } else if (prediction === "Waspada") {
+                    icon = "⚠️";
+                    statusClass = "status-waspada";
+                    advice =
+                        "Kondisi lingkungan cukup baik, namun tetap perhatikan kondisi tubuh. Pastikan hidrasi cukup dan hindari paparan terlalu lama.";
+                } else {
+                    icon = "🚨";
+                    statusClass = "status-berisiko";
+                    advice =
+                        "Kondisi lingkungan kurang ideal untuk kesehatan. Segera cari tempat yang lebih nyaman, perbanyak minum air, dan kurangi aktivitas berat.";
+                }
+
+                document.getElementById("statusIcon").textContent = icon;
+                document.getElementById("statusLabel").textContent = prediction;
+                document.getElementById("statusLabel").className =
+                    "status-label " + statusClass;
+
+                const confidence = Math.max(...Object.values(proba)) * 100;
+                document.getElementById("confidence").textContent =
+                    confidence.toFixed(1) + "%";
+
+                document.getElementById("adviceText").textContent = advice;
+
+                const dataGrid = document.getElementById("dataGrid");
+                dataGrid.innerHTML = `
+                    <div class="data-item">Suhu: <span>${suhu}°C</span></div>
+                    <div class="data-item">Kelembaban: <span>${kelembaban}%</span></div>
+                    <div class="data-item">Aktivitas: <span>${aktivitas}</span></div>
+                    <div class="data-item">Usia: <span>${usia} tahun</span></div>
+                `;
+
+                document.getElementById("datasetSize").textContent =
+                    trainingData.samples;
+            }
+
+            function resetForm() {
+                document.getElementById("suhu").value = "";
+                document.getElementById("kelembaban").value = "";
+                document.getElementById("aktivitas").value = "sedang";
+                document.getElementById("usia").value = "";
+
+                document.getElementById("emptyState").style.display = "flex";
+                document
+                    .getElementById("resultContent")
+                    .classList.remove("active");
+            }
+        </script>
+    </body>
+</html>
